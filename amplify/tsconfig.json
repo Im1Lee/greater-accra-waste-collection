@@ -1,0 +1,23 @@
+
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "$amplify/*": ["../.amplify/generated/*"]
+    }
+  },
+  "include": [
+    "./backend.ts",
+    "./auth/**/*.ts",
+    "./data/**/*.ts",
+    "./functions/**/*.ts"
+  ]
+}

@@ -3,16 +3,18 @@ import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { signIn, signUp, confirmSignUp } from 'aws-amplify/auth'
 import { User, Mail, Lock, ArrowRight } from 'lucide-react'
+
 function Auth() {
-   const location = useLocation()
-const initialMode = location.state?.mode
-const initialRole = location.state?.role
-const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
+  const location = useLocation()
+  const initialMode = location.state?.mode
+  const initialRole = location.state?.role
+
+  const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
   const [needsConfirmation, setNeedsConfirmation] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-const [role, setRole] = useState(initialRole || 'HOUSEHOLD')
+  const [role, setRole] = useState(initialRole || 'HOUSEHOLD')
   const [code, setCode] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
@@ -24,18 +26,27 @@ const [role, setRole] = useState(initialRole || 'HOUSEHOLD')
 
     try {
       if (needsConfirmation) {
-       await confirmSignUp({ username: email, confirmationCode: code })
-setNeedsConfirmation(false)
-setIsLogin(true)
-setMessage('Account confirmed! You can now sign in.')
-      } else if (isLogin) {
-  const result = await signIn({ username: email, password })
+        await confirmSignUp({
+          username: email,
+          confirmationCode: code,
+          options: {
+            clientMetadata: {
+              role,
+            },
+          },
+        })
 
-  if (result.isSignedIn) {
-    setMessage('Sign-in successful!')
-  } else {
-    setMessage('Additional verification is required to complete sign-in.')
-  }
+        setNeedsConfirmation(false)
+        setIsLogin(true)
+        setMessage('Account confirmed! You can now sign in.')
+      } else if (isLogin) {
+        const result = await signIn({ username: email, password })
+
+        if (result.isSignedIn) {
+          setMessage('Sign-in successful!')
+        } else {
+          setMessage('Additional verification is required to complete sign-in.')
+        }
       } else {
         await signUp({
           username: email,
@@ -50,6 +61,7 @@ setMessage('Account confirmed! You can now sign in.')
             },
           },
         })
+
         setNeedsConfirmation(true)
         setMessage('Check your email for your confirmation code.')
       }
@@ -67,9 +79,15 @@ setMessage('Account confirmed! You can now sign in.')
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-green-100 text-green-700">
             <User size={28} />
           </div>
+
           <h1 className="text-2xl font-bold text-gray-900">
-            {needsConfirmation ? 'Verify your email' : isLogin ? 'Welcome back' : 'Create your account'}
+            {needsConfirmation
+              ? 'Verify your email'
+              : isLogin
+                ? 'Welcome back'
+                : 'Create your account'}
           </h1>
+
           <p className="mt-2 text-sm text-gray-500">
             {needsConfirmation
               ? 'Enter the confirmation code sent to your email.'
@@ -81,7 +99,9 @@ setMessage('Account confirmed! You can now sign in.')
           {!needsConfirmation && !isLogin && (
             <>
               <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">Full name</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Full name
+                </label>
                 <input
                   required
                   value={fullName}
@@ -92,7 +112,9 @@ setMessage('Account confirmed! You can now sign in.')
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">Account type</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Account type
+                </label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
@@ -108,7 +130,9 @@ setMessage('Account confirmed! You can now sign in.')
           {!needsConfirmation ? (
             <>
               <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">Email address</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Email address
+                </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3.5 text-gray-400" size={18} />
                   <input
@@ -123,7 +147,9 @@ setMessage('Account confirmed! You can now sign in.')
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">Password</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Password
+                </label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-3.5 text-gray-400" size={18} />
                   <input
@@ -140,7 +166,9 @@ setMessage('Account confirmed! You can now sign in.')
             </>
           ) : (
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">Confirmation code</label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Confirmation code
+              </label>
               <input
                 required
                 value={code}
@@ -162,7 +190,13 @@ setMessage('Account confirmed! You can now sign in.')
             disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 py-3 font-semibold text-white transition hover:bg-green-800 disabled:opacity-50"
           >
-            {loading ? 'Please wait...' : needsConfirmation ? 'Confirm account' : isLogin ? 'Sign in' : 'Create account'}
+            {loading
+              ? 'Please wait...'
+              : needsConfirmation
+                ? 'Confirm account'
+                : isLogin
+                  ? 'Sign in'
+                  : 'Create account'}
             <ArrowRight size={18} />
           </button>
         </form>
