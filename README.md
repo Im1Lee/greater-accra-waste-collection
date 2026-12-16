@@ -2,6 +2,9 @@
 
 WasteConnect is a household waste collection and collector-matching app for communities in Greater Accra, Ghana. Households can submit pickup requests and track their status. Collectors can maintain a profile, set service areas and capacity, and review matched offers. Administrators can review collector verification requests.
 
+**Live app:** [https://main.d28uvwb1b1tuqr.amplifyapp.com/](https://main.d28uvwb1b1tuqr.amplifyapp.com/)
+**Competition category:** Social Good (`#social-good`)
+
 ## What it does
 
 - Household, collector, and administrator sign-in with role-based dashboards.
@@ -44,7 +47,7 @@ Requirements: Node.js 22 or later and npm.
 
 ## Deploying the front end
 
-Build the app in an environment with the correct `amplify_outputs.json`, then deploy the contents of `dist/` to an AWS Amplify Hosting app configured for a single-page application. The client uses the configured Amplify Auth and Data resources. Do not commit AWS access keys, secret keys, or local AWS credential files.
+Build the app in an environment with the correct `amplify_outputs.json`, then deploy the contents of `dist/` to the AWS Amplify Hosting app configured for this project. The current Hosting app uses a manual deployment, so a new build must be uploaded from the Amplify Console after frontend changes. The client uses the configured Amplify Auth and Data resources. Do not commit AWS access keys, secret keys, or local AWS credential files.
 
 ## Security and demo accounts
 
