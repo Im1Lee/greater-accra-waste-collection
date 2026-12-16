@@ -26,7 +26,7 @@ function Header({
     } catch {
       // Continue to sign-in if the current session has already expired.
     }
-    navigate('/auth', { state: { mode: 'login' } })
+    navigate('/', { replace: true })
   }
 
   return (
@@ -58,10 +58,11 @@ function Header({
           type="button"
           onClick={switchAccount}
           className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:border-green-300 hover:text-green-700"
-          title="Sign out and switch to another account"
+          title="Sign out and return to the account options"
+          aria-label="Sign out and return to the account options"
         >
           <LogOut size={17} />
-          <span className="hidden sm:inline">Switch account</span>
+          <span className="hidden sm:inline">Sign out</span>
         </button>
 
         <button
