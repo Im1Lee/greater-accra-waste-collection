@@ -7,11 +7,12 @@ import {
   UserRound,
   Leaf,
   X,
+  ShieldCheck,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 type SidebarProps = {
-  role: 'household' | 'collector'
+  role: 'household' | 'collector' | 'admin'
   isOpen: boolean
   onClose: () => void
 }
@@ -58,8 +59,16 @@ function Sidebar({ role, isOpen, onClose }: SidebarProps) {
     },
   ]
 
+  const adminLinks = [
+    {
+      name: 'Admin Dashboard',
+      path: '/dashboard/admin',
+      icon: ShieldCheck,
+    },
+  ]
+
   const links =
-    role === 'household' ? householdLinks : collectorLinks
+    role === 'household' ? householdLinks : role === 'collector' ? collectorLinks : adminLinks
 
   return (
     <>

@@ -8,6 +8,7 @@ import {
 import { acceptCollectorOffer } from '../functions/accept-collector-offer/resource';
 import { matchCollectors } from '../functions/match-collectors/resource';
 import { postConfirmation } from '../auth/post-confirmation/resource';
+import { verifyCollector } from '../functions/verify-collector/resource';
 
 const schema = a.schema({
 
@@ -31,6 +32,7 @@ const schema = a.schema({
   CollectorProfile: a.model({
     owner: a.string().authorization(allow => [
       allow.owner().to(['read']),
+      allow.groups(['ADMINS']).to(['read']),
     ]),
     collectorName: a.string(),
     businessName: a.string(),
@@ -41,9 +43,11 @@ const schema = a.schema({
     isAvailable: a.boolean(),
     verificationStatus: a.string().authorization(allow => [
       allow.owner().to(['read']),
+      allow.groups(['ADMINS']).to(['read']),
     ]),
   }).authorization(allow => [
     allow.owner(),
+    allow.groups(['ADMINS']).to(['read']),
   ]),
 
   // Household collection requests.
@@ -132,6 +136,18 @@ const schema = a.schema({
   }).authorization(allow => [
     allow.ownersDefinedIn('authorizedOwners').to(['read']),
   ]),
+
+  // Match suitable collectors to a household request.
+  setCollectorVerification: a.mutation()
+    .arguments({
+      collectorId: a.id().required(),
+      status: a.enum(['VERIFIED', 'REJECTED']),
+    })
+    .returns(a.string())
+    .authorization(allow => [
+      allow.groups(['ADMINS']),
+    ])
+    .handler(a.handler.function(verifyCollector)),
 
   // Match suitable collectors to a household request.
   matchCollectors: a.mutation()

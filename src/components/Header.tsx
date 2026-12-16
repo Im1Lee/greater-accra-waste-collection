@@ -7,7 +7,7 @@ type HeaderProps = {
   title: string
   subtitle?: string
   userName?: string
-  role: 'household' | 'collector'
+  role: 'household' | 'collector' | 'admin'
   onMenuClick: () => void
 }
 

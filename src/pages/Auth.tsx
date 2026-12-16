@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { getCurrentUser, signIn, signOut, signUp, confirmSignUp } from 'aws-amplify/auth'
+import { fetchAuthSession, getCurrentUser, signIn, signOut, signUp, confirmSignUp } from 'aws-amplify/auth'
 import { generateClient } from 'aws-amplify/data'
 import type { Schema } from '../../amplify/data/resource'
 import { User, Mail, Lock, ArrowRight } from 'lucide-react'
@@ -10,6 +10,10 @@ const dataClient = generateClient<Schema>()
 
 async function getAccountDashboard() {
   const user = await getCurrentUser()
+  const session = await fetchAuthSession()
+  const groups = session.tokens?.accessToken.payload['cognito:groups']
+  if (Array.isArray(groups) && groups.includes('ADMINS')) return '/dashboard/admin'
+
   const { data: profile, errors } = await dataClient.models.UserProfile.get({
     id: user.userId,
   })

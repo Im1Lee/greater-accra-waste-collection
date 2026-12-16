@@ -8,7 +8,7 @@ type DashboardLayoutProps = {
   title: string
   subtitle?: string
   userName?: string
-  role: 'household' | 'collector'
+  role: 'household' | 'collector' | 'admin'
 }
 
 function DashboardLayout({

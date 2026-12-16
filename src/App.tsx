@@ -10,6 +10,7 @@ import CollectorDashboard from './pages/CollectorDashboard'
 import CollectorOffers from './pages/CollectorOffers'
 import Profile from './pages/Profile'
 import CollectorProfile from './pages/CollectorProfile'
+import AdminDashboard from './pages/AdminDashboard'
 function App() {
   return (
     <BrowserRouter>
@@ -17,6 +18,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/dashboard/profile" element={<Profile />} />
+        <Route path="/dashboard/admin" element={<AdminDashboard />} />
         <Route
           path="/dashboard/household"
           element={<HouseholdDashboard />}
