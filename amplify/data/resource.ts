@@ -78,7 +78,8 @@ const schema = a.schema({
 
   // Internal matching and acceptance state.
   // No direct client authorization; Lambda functions access DynamoDB.
-  CollectionRequestState: a.model({
+   CollectionRequestState: a.model({
+    owner: a.string(),
     requestId: a.string().required(),
     status: a.enum([
       'PENDING',
@@ -90,7 +91,9 @@ const schema = a.schema({
     ]),
     assignedCollectorId: a.string(),
     assignedCollectorOwner: a.string(),
-  }),
+  }).authorization(allow => [
+    allow.ownerDefinedIn('owner').to(['read']),
+  ]),
 
   // Limited information visible to the household and receiving collector.
   CollectorOffer: a.model({

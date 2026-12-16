@@ -1,11 +1,42 @@
 
 import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import { signIn, signUp, confirmSignUp } from 'aws-amplify/auth'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { getCurrentUser, signIn, signOut, signUp, confirmSignUp } from 'aws-amplify/auth'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
 import { User, Mail, Lock, ArrowRight } from 'lucide-react'
+
+const dataClient = generateClient<Schema>()
+
+async function getAccountDashboard() {
+  const user = await getCurrentUser()
+  const { data: profile, errors } = await dataClient.models.UserProfile.get({
+    id: user.userId,
+  })
+
+  if (errors?.length) {
+    throw new Error('Your account is signed in, but its profile could not be loaded. Please try again.')
+  }
+
+  if (profile?.role === 'HOUSEHOLD') return '/dashboard/household'
+  if (profile?.role === 'COLLECTOR') return '/dashboard/collector'
+
+  throw new Error('Your account profile is missing its account type. Please contact support.')
+}
+
+async function clearExistingSession() {
+  try {
+    await getCurrentUser()
+  } catch {
+    return
+  }
+
+  await signOut()
+}
 
 function Auth() {
   const location = useLocation()
+  const navigate = useNavigate()
   const initialMode = location.state?.mode
   const initialRole = location.state?.role
 
@@ -40,14 +71,18 @@ function Auth() {
         setIsLogin(true)
         setMessage('Account confirmed! You can now sign in.')
       } else if (isLogin) {
+        // Clear any previously signed-in account first so this login uses the
+        // email entered here rather than routing as the old user.
+        await clearExistingSession()
         const result = await signIn({ username: email, password })
 
         if (result.isSignedIn) {
-          setMessage('Sign-in successful!')
+          navigate(await getAccountDashboard(), { replace: true })
         } else {
           setMessage('Additional verification is required to complete sign-in.')
         }
       } else {
+        await clearExistingSession()
         await signUp({
           username: email,
           password,
