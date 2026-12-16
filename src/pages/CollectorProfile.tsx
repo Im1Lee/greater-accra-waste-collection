@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Building2,
@@ -14,6 +14,11 @@ import {
 } from 'lucide-react'
 
 import DashboardLayout from '../layout/DashboardLayout'
+import { getCurrentUser } from 'aws-amplify/auth'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
+
+const client = generateClient<Schema>()
 
 const serviceAreaOptions = [
   'Accra Central',
@@ -43,8 +48,40 @@ function CollectorProfile() {
   const [serviceAreas, setServiceAreas] = useState<string[]>([])
   const [wasteTypes, setWasteTypes] = useState<string[]>([])
   const [capacityKg, setCapacityKg] = useState('')
-  const [isAvailable, setIsAvailable] = useState(true)
+  const [isAvailable, setIsAvailable] = useState(false)
+  const [collectorId, setCollectorId] = useState('')
+  const [verificationStatus, setVerificationStatus] = useState('PENDING')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getCurrentUser()
+      .then(async (user) => {
+        if (!active) return
+        setCollectorId(user.userId)
+        const { data, errors } = await client.models.CollectorProfile.get({ id: user.userId })
+        if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+        if (!data) throw new Error('Your collector profile could not be found.')
+        if (!active) return
+        setBusinessName(data.businessName || '')
+        setPhoneNumber(data.phoneNumber || '')
+        setServiceAreas(data.serviceAreas ? data.serviceAreas.split(',').map((item) => item.trim()).filter(Boolean) : [])
+        setWasteTypes(data.wasteTypes ? data.wasteTypes.split(',').map((item) => item.trim()).filter(Boolean) : [])
+        setCapacityKg(data.capacityKg == null ? '' : String(data.capacityKg))
+        setIsAvailable(data.isAvailable ?? false)
+        setVerificationStatus(data.verificationStatus || 'PENDING')
+      })
+      .catch((error: unknown) => {
+        if (active) setErrorMessage(error instanceof Error ? error.message : 'Could not load your collector profile.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   const toggleOption = (
     value: string,
@@ -59,12 +96,29 @@ function CollectorProfile() {
     setSaved(false)
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSaved(true)
-
-    // This currently updates the page state only.
-    // AWS Amplify integration will be added later.
+    if (!collectorId) return
+    setSaving(true)
+    setErrorMessage('')
+    try {
+      const { data, errors } = await client.models.CollectorProfile.update({
+        id: collectorId,
+        businessName,
+        phoneNumber,
+        serviceAreas: serviceAreas.join(', '),
+        wasteTypes: wasteTypes.join(', '),
+        capacityKg: Number(capacityKg),
+        isAvailable,
+      })
+      if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+      if (!data) throw new Error('Your collector profile could not be saved.')
+      setSaved(true)
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Could not save your collector profile.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -99,6 +153,9 @@ function CollectorProfile() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-7">
+
+            {loading && <p className="text-sm text-gray-500">Loading your saved collector profile...</p>}
+            {errorMessage && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{errorMessage}</p>}
 
             <div>
               <label className="mb-2 block text-sm font-semibold text-gray-700">
@@ -289,7 +346,7 @@ function CollectorProfile() {
                     can receive eligible collection requests.
                   </p>
                   <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                    Pending Verification
+                    {verificationStatus.replace(/_/g, ' ')}
                   </span>
                 </div>
               </div>
@@ -298,16 +355,17 @@ function CollectorProfile() {
             {saved && (
               <div className="flex items-center gap-2 rounded-xl bg-green-50 p-4 text-sm font-medium text-green-700">
                 <CheckCircle2 size={19} />
-                Your profile information has been saved on this page.
+                Your collector profile has been saved.
               </div>
             )}
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 py-3 font-semibold text-white transition hover:bg-green-800"
+              disabled={loading || saving}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-wait disabled:opacity-60"
             >
               <Save size={18} />
-              Save Collector Profile
+              {saving ? 'Saving profile...' : 'Save Collector Profile'}
             </button>
 
           </form>

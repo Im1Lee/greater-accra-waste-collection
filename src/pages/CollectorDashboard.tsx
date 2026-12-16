@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -17,36 +17,75 @@ import {
 import DashboardLayout from '../layout/DashboardLayout'
 import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
+import { getCurrentUser } from 'aws-amplify/auth'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
 
-const recentOffers = [
-  {
-    id: 'OF-001',
-    wasteType: 'Household waste',
-    quantity: '25 kg',
-    location: 'Madina, Accra',
-    date: 'Dec 8, 2026',
-    status: 'pending',
-  },
-  {
-    id: 'OF-002',
-    wasteType: 'Plastic waste',
-    quantity: '15 kg',
-    location: 'East Legon, Accra',
-    date: 'Dec 7, 2026',
-    status: 'accepted',
-  },
-  {
-    id: 'OF-003',
-    wasteType: 'Organic waste',
-    quantity: '20 kg',
-    location: 'Adenta, Accra',
-    date: 'Dec 5, 2026',
-    status: 'completed',
-  },
-]
+const client = generateClient<Schema>()
+type Offer = Schema['CollectorOffer']['type']
+
+function formatDate(value?: string | null) {
+  if (!value) return 'Date not set'
+  return new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(value))
+}
 
 function CollectorDashboard() {
-  const [isAvailable, setIsAvailable] = useState(true)
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [isAvailable, setIsAvailable] = useState(false)
+  const [collectorId, setCollectorId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [availabilityError, setAvailabilityError] = useState('')
+  const [savingAvailability, setSavingAvailability] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      getCurrentUser(),
+      client.models.CollectorOffer.list(),
+    ]).then(async ([user, offerResult]) => {
+      if (!active) return
+      if (offerResult.errors?.length) {
+        throw new Error(offerResult.errors.map((item) => item.message).join(' '))
+      }
+      setOffers(offerResult.data)
+      setCollectorId(user.userId)
+      const { data: profile, errors } = await client.models.CollectorProfile.get({ id: user.userId })
+      if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+      if (active) setIsAvailable(profile?.isAvailable ?? false)
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : 'Could not load collector data.')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  const pendingCount = offers.filter((offer) => offer.status === 'PENDING').length
+  const acceptedCount = offers.filter((offer) => offer.status === 'ACCEPTED').length
+  const closedCount = offers.filter((offer) => offer.status === 'EXPIRED' || offer.status === 'DECLINED').length
+  const recentOffers = [...offers]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 3)
+
+  async function toggleAvailability() {
+    if (!collectorId) return
+    const nextValue = !isAvailable
+    setSavingAvailability(true)
+    setAvailabilityError('')
+    try {
+      const { errors } = await client.models.CollectorProfile.update({
+        id: collectorId,
+        isAvailable: nextValue,
+      })
+      if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+      setIsAvailable(nextValue)
+    } catch (error) {
+      setAvailabilityError(error instanceof Error ? error.message : 'Could not update availability.')
+    } finally {
+      setSavingAvailability(false)
+    }
+  }
 
   return (
     <DashboardLayout
@@ -96,8 +135,9 @@ function CollectorDashboard() {
 
           <button
             type="button"
-            onClick={() => setIsAvailable(!isAvailable)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+            onClick={toggleAvailability}
+            disabled={savingAvailability || loading}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${
               isAvailable
                 ? 'bg-green-50 text-green-700'
                 : 'bg-gray-100 text-gray-600'
@@ -108,9 +148,12 @@ function CollectorDashboard() {
             ) : (
               <ToggleLeft size={22} />
             )}
-            {isAvailable ? 'Available' : 'Unavailable'}
+            {savingAvailability ? 'Saving...' : isAvailable ? 'Available' : 'Unavailable'}
           </button>
         </section>
+        {(availabilityError || loadError) && (
+          <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{availabilityError || loadError}</p>
+        )}
 
         {/* Statistics */}
         <section>
@@ -126,29 +169,29 @@ function CollectorDashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Total Offers"
-              value="18"
+              value={loading ? '…' : String(offers.length)}
               description="Offers received"
               icon={PackageCheck}
             />
 
             <StatCard
               title="Pending"
-              value="4"
+              value={loading ? '…' : String(pendingCount)}
               description="Awaiting your response"
               icon={Clock3}
             />
 
             <StatCard
               title="Accepted"
-              value="3"
+              value={loading ? '…' : String(acceptedCount)}
               description="Collections to complete"
               icon={Truck}
             />
 
             <StatCard
-              title="Completed"
-              value="11"
-              description="Successfully collected"
+              title="Closed"
+              value={loading ? '…' : String(closedCount)}
+              description="Offers no longer active"
               icon={CheckCircle2}
             />
           </div>
@@ -235,7 +278,9 @@ function CollectorDashboard() {
           </div>
 
           <div className="divide-y divide-gray-100">
-            {recentOffers.map((offer) => (
+            {loading ? (
+              <p className="p-5 text-sm text-gray-500">Loading your offers...</p>
+            ) : recentOffers.length ? recentOffers.map((offer) => (
               <div
                 key={offer.id}
                 className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
@@ -251,25 +296,27 @@ function CollectorDashboard() {
                     </h3>
 
                     <p className="mt-1 text-xs text-gray-500">
-                      Offer ID: {offer.id} · {offer.quantity}
+                      Request ID: {offer.requestId} · {offer.estimatedQuantityKg ?? '—'} kg
                     </p>
 
                     <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
                       <span className="flex items-center gap-1">
                         <MapPin size={14} />
-                        {offer.location}
+                        {offer.suburb}, Accra
                       </span>
 
-                      <span>{offer.date}</span>
+                      <span>{formatDate(offer.proposedDate)}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="sm:ml-4">
-                  <StatusBadge status={offer.status} />
+                  <StatusBadge status={(offer.status || 'PENDING').toLowerCase()} />
                 </div>
               </div>
-            ))}
+            )) : (
+              <p className="p-5 text-sm text-gray-500">No matched offers yet. Offers appear after an eligible household request is matched.</p>
+            )}
           </div>
         </section>
 

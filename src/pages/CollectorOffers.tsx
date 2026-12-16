@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -8,90 +8,83 @@ import {
   MapPin,
   Package,
   Recycle,
-  XCircle,
 } from 'lucide-react'
 
 import DashboardLayout from '../layout/DashboardLayout'
 import StatusBadge from '../components/StatusBadge'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
 
-type Offer = {
-  id: string
-  wasteType: string
-  quantity: string
-  location: string
-  date: string
-  description: string
-  status: 'pending' | 'accepted' | 'rejected'
+const client = generateClient<Schema>()
+type Offer = Schema['CollectorOffer']['type']
+
+function formatDate(value?: string | null) {
+  if (!value) return 'Date not set'
+  return new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(value))
 }
 
-const initialOffers: Offer[] = [
-  {
-    id: 'OF-001',
-    wasteType: 'Household waste',
-    quantity: '25 kg',
-    location: 'Madina, Accra',
-    date: 'Dec 10, 2026',
-    description: 'General household waste ready for collection.',
-    status: 'pending',
-  },
-  {
-    id: 'OF-002',
-    wasteType: 'Plastic waste',
-    quantity: '15 kg',
-    location: 'East Legon, Accra',
-    date: 'Dec 11, 2026',
-    description: 'Bottles and other recyclable plastic materials.',
-    status: 'pending',
-  },
-  {
-    id: 'OF-003',
-    wasteType: 'Organic waste',
-    quantity: '20 kg',
-    location: 'Adenta, Accra',
-    date: 'Dec 8, 2026',
-    description: 'Food scraps and other biodegradable waste.',
-    status: 'accepted',
-  },
-  {
-    id: 'OF-004',
-    wasteType: 'Paper and cardboard',
-    quantity: '12 kg',
-    location: 'Tema, Accra',
-    date: 'Dec 12, 2026',
-    description: 'Paper packaging and cardboard materials.',
-    status: 'pending',
-  },
-]
-
 function CollectorOffers() {
-  const [offers, setOffers] = useState<Offer[]>(initialOffers)
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [acceptingId, setAcceptingId] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
 
-  const handleOfferAction = (
-    id: string,
-    status: 'accepted' | 'rejected'
-  ) => {
-    setOffers((previousOffers) =>
-      previousOffers.map((offer) =>
-        offer.id === id ? { ...offer, status } : offer
-      )
-    )
+  async function loadOffers() {
+    const { data, errors } = await client.models.CollectorOffer.list()
+    if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+    setOffers(data)
+  }
+
+  useEffect(() => {
+    let active = true
+    client.models.CollectorOffer.list()
+      .then(({ data, errors }) => {
+        if (!active) return
+        if (errors?.length) {
+          setLoadError(errors.map((item) => item.message).join(' '))
+          return
+        }
+        setOffers(data)
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load collection offers.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  async function acceptOffer(id: string) {
+    setAcceptingId(id)
+    setActionError('')
+    try {
+      const result = await client.mutations.acceptCollectorOffer({ offerId: id })
+      if (result.errors?.length) throw new Error(result.errors.map((item) => item.message).join(' '))
+      await loadOffers()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not accept this offer.')
+    } finally {
+      setAcceptingId(null)
+    }
   }
 
   const filteredOffers = offers.filter(
-    (offer) => filter === 'all' || offer.status === filter
+    (offer) => filter === 'all' || (offer.status || 'PENDING').toLowerCase() === filter
   )
 
   const pendingCount = offers.filter(
-    (offer) => offer.status === 'pending'
+    (offer) => offer.status === 'PENDING'
   ).length
 
   const acceptedCount = offers.filter(
-    (offer) => offer.status === 'accepted'
+    (offer) => offer.status === 'ACCEPTED'
   ).length
 
   const rejectedCount = offers.filter(
-    (offer) => offer.status === 'rejected'
+    (offer) => offer.status === 'DECLINED' || offer.status === 'EXPIRED'
   ).length
 
   return (
@@ -128,12 +121,16 @@ function CollectorOffers() {
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Declined Offers</p>
+            <p className="text-sm text-gray-500">Closed Offers</p>
             <p className="mt-2 text-2xl font-bold text-red-600">
               {rejectedCount}
             </p>
           </div>
         </div>
+
+        {actionError && (
+          <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{actionError}</p>
+        )}
 
         {/* Offers list */}
         <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -156,12 +153,16 @@ function CollectorOffers() {
               <option value="all">All Offers</option>
               <option value="pending">Pending</option>
               <option value="accepted">Accepted</option>
-              <option value="rejected">Declined</option>
+              <option value="expired">Expired</option>
             </select>
           </div>
 
           <div className="divide-y divide-gray-100">
-            {filteredOffers.length > 0 ? (
+            {loading ? (
+              <p className="px-5 py-12 text-center text-sm text-gray-500">Loading matched offers...</p>
+            ) : loadError ? (
+              <p role="alert" className="px-5 py-12 text-center text-sm text-red-700">{loadError}</p>
+            ) : filteredOffers.length > 0 ? (
               filteredOffers.map((offer) => (
                 <article key={offer.id} className="p-5 md:p-6">
 
@@ -176,70 +177,52 @@ function CollectorOffers() {
                           {offer.wasteType}
                         </h3>
                         <p className="mt-1 text-xs text-gray-500">
-                          Offer ID: {offer.id}
+                          Request ID: {offer.requestId}
                         </p>
                       </div>
                     </div>
 
-                    <StatusBadge status={offer.status} />
+                    <StatusBadge status={(offer.status || 'PENDING').toLowerCase()} />
                   </div>
 
                   <p className="mt-4 text-sm leading-6 text-gray-600">
-                    {offer.description}
+                    Collection request from a household in {offer.suburb}. Pickup address and contact details are shared after acceptance.
                   </p>
 
                   <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-3">
                     <div className="flex items-center gap-2 text-sm text-gray-600">
                       <Package size={17} className="text-green-700" />
-                      {offer.quantity}
+                      {offer.estimatedQuantityKg ?? '—'} kg
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-gray-600">
                       <MapPin size={17} className="text-green-700" />
-                      {offer.location}
+                      {offer.suburb}, Accra
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-gray-600">
                       <CalendarDays size={17} className="text-green-700" />
-                      {offer.date}
+                      {formatDate(offer.proposedDate)}
                     </div>
                   </div>
 
-                  {offer.status === 'pending' && (
+                  {offer.status === 'PENDING' && (
                     <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
                       <button
                         type="button"
-                        onClick={() =>
-                          handleOfferAction(offer.id, 'rejected')
-                        }
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 px-5 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        <XCircle size={17} />
-                        Decline Offer
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleOfferAction(offer.id, 'accepted')
-                        }
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800"
+                        onClick={() => acceptOffer(offer.id)}
+                        disabled={acceptingId === offer.id}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-wait disabled:opacity-60"
                       >
                         <CheckCircle2 size={17} />
-                        Accept Offer
+                        {acceptingId === offer.id ? 'Accepting...' : 'Accept Offer'}
                       </button>
                     </div>
                   )}
 
-                  {offer.status === 'accepted' && (
+                  {offer.status === 'ACCEPTED' && (
                     <p className="mt-4 text-sm font-medium text-green-700">
                       You have accepted this collection offer.
-                    </p>
-                  )}
-
-                  {offer.status === 'rejected' && (
-                    <p className="mt-4 text-sm font-medium text-red-600">
-                      You declined this collection offer.
                     </p>
                   )}
 
@@ -249,10 +232,12 @@ function CollectorOffers() {
               <div className="px-5 py-12 text-center">
                 <Package size={36} className="mx-auto mb-3 text-gray-300" />
                 <h3 className="font-semibold text-gray-800">
-                  No offers found
+                  {offers.length ? 'No offers match this filter' : 'No matched offers yet'}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  There are no offers under this status.
+                  {offers.length
+                    ? 'Choose another status to view your offers.'
+                    : 'Offers appear when a household request matches your service area, waste types, capacity, availability, and verification status.'}
                 </p>
               </div>
             )}

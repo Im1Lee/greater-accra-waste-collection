@@ -32,6 +32,7 @@ function NewCollectionRequest() {
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [matchMessage, setMatchMessage] = useState('')
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -65,6 +66,19 @@ function NewCollectionRequest() {
       }
       if (!data) throw new Error('The request could not be saved. Please try again.')
 
+      try {
+        const matchResult = await client.mutations.matchCollectors({ requestId: data.id })
+        if (matchResult.errors?.length) {
+          setMatchMessage('Your request is saved. Collector matching could not start yet; you can still track it in My Requests.')
+        } else if (matchResult.data?.startsWith('No suitable')) {
+          setMatchMessage('Your request is saved. No available, verified collector matches it yet, but you can track it in My Requests.')
+        } else {
+          setMatchMessage('Your request is saved and matching collectors have been notified.')
+        }
+      } catch {
+        setMatchMessage('Your request is saved. Collector matching could not start yet; you can still track it in My Requests.')
+      }
+
       setSubmitted(true)
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'The request could not be saved. Please try again.')
@@ -89,7 +103,7 @@ function NewCollectionRequest() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-gray-500">
-            Your request has been saved to your account. You can view its status in My Requests.
+            {matchMessage || 'Your request has been saved to your account. You can view its status in My Requests.'}
           </p>
 
           <button
