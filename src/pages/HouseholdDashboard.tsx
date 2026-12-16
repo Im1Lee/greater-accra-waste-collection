@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -16,32 +17,48 @@ import {
 import DashboardLayout from '../layout/DashboardLayout'
 import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
 
-const recentRequests = [
-  {
-    id: 'WC-001',
-    wasteType: 'Household waste',
-    date: 'Dec 5, 2026',
-    location: 'Madina, Accra',
-    status: 'completed',
-  },
-  {
-    id: 'WC-002',
-    wasteType: 'Plastic waste',
-    date: 'Dec 7, 2026',
-    location: 'East Legon, Accra',
-    status: 'pending',
-  },
-  {
-    id: 'WC-003',
-    wasteType: 'Organic waste',
-    date: 'Dec 8, 2026',
-    location: 'Adenta, Accra',
-    status: 'accepted',
-  },
-]
+const client = generateClient<Schema>()
+
+function formatDate(value?: string | null) {
+  if (!value) return 'Date not set'
+  return new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(value))
+}
 
 function HouseholdDashboard() {
+  const [requests, setRequests] = useState<Schema['CollectionRequest']['type'][]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    client.models.CollectionRequest.list()
+      .then(({ data, errors }) => {
+        if (!active) return
+        if (errors?.length) {
+          setLoadError(errors.map((item) => item.message).join(' '))
+          return
+        }
+        setRequests(data)
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load your requests.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const pendingCount = requests.filter((request) => (request.status || 'PENDING') === 'PENDING').length
+  const acceptedCount = requests.filter((request) => ['ACCEPTED', 'IN_PROGRESS'].includes(request.status || '')).length
+  const completedCount = requests.filter((request) => request.status === 'COMPLETED').length
+  const recentRequests = [...requests]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 3)
+
   return (
     <DashboardLayout
       title="Household Dashboard"
@@ -91,28 +108,28 @@ function HouseholdDashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Total Requests"
-              value="12"
+              value={loading ? '…' : String(requests.length)}
               description="All collection requests"
               icon={Recycle}
             />
 
             <StatCard
               title="Pending"
-              value="3"
+              value={loading ? '…' : String(pendingCount)}
               description="Awaiting collector response"
               icon={Clock3}
             />
 
             <StatCard
               title="Accepted"
-              value="2"
+              value={loading ? '…' : String(acceptedCount)}
               description="Collectors assigned"
               icon={Truck}
             />
 
             <StatCard
               title="Completed"
-              value="7"
+              value={loading ? '…' : String(completedCount)}
               description="Successfully collected"
               icon={CheckCircle2}
             />
@@ -200,7 +217,11 @@ function HouseholdDashboard() {
           </div>
 
           <div className="divide-y divide-gray-100">
-            {recentRequests.map((request) => (
+            {loading ? (
+              <p className="p-5 text-sm text-gray-500">Loading your requests...</p>
+            ) : loadError ? (
+              <p role="alert" className="p-5 text-sm text-red-700">{loadError}</p>
+            ) : recentRequests.length ? recentRequests.map((request) => (
               <div
                 key={request.id}
                 className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
@@ -216,28 +237,30 @@ function HouseholdDashboard() {
                     </h3>
 
                     <p className="mt-1 text-xs text-gray-500">
-                      Request ID: {request.id}
+                      Request ID: {request.id} · {request.quantityKg ?? '—'} kg
                     </p>
 
                     <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
                       <span className="flex items-center gap-1">
                         <CalendarDays size={14} />
-                        {request.date}
+                        {formatDate(request.preferredDate)}
                       </span>
 
                       <span className="flex items-center gap-1">
                         <MapPin size={14} />
-                        {request.location}
+                        {request.suburb}, Accra
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="sm:ml-4">
-                  <StatusBadge status={request.status} />
+                  <StatusBadge status={(request.status || 'PENDING').toLowerCase()} />
                 </div>
               </div>
-            ))}
+            )) : (
+              <p className="p-5 text-sm text-gray-500">You have not submitted any requests yet.</p>
+            )}
           </div>
         </section>
 

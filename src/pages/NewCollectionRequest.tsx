@@ -11,6 +11,10 @@ import {
 } from 'lucide-react'
 
 import DashboardLayout from '../layout/DashboardLayout'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
+
+const client = generateClient<Schema>()
 
 function NewCollectionRequest() {
   const navigate = useNavigate()
@@ -26,6 +30,8 @@ function NewCollectionRequest() {
   })
 
   const [submitted, setSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -38,9 +44,33 @@ function NewCollectionRequest() {
     })
   }
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSubmitted(true)
+    setSubmitting(true)
+    setErrorMessage('')
+
+    try {
+      const { data, errors } = await client.models.CollectionRequest.create({
+        wasteType: formData.wasteType,
+        description: formData.description || undefined,
+        quantityKg: Number(formData.quantityKg),
+        pickupAddress: formData.pickupAddress,
+        suburb: formData.suburb,
+        contactPhone: formData.contactPhone,
+        preferredDate: new Date(`${formData.preferredDate}T12:00:00`).toISOString(),
+      })
+
+      if (errors?.length) {
+        throw new Error(errors.map((item) => item.message).join(' '))
+      }
+      if (!data) throw new Error('The request could not be saved. Please try again.')
+
+      setSubmitted(true)
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'The request could not be saved. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (submitted) {
@@ -59,15 +89,14 @@ function NewCollectionRequest() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-gray-500">
-            Your request has been captured in this frontend demo.
-            AWS submission and collector matching will be connected later.
+            Your request has been saved to your account. You can view its status in My Requests.
           </p>
 
           <button
-            onClick={() => navigate('/dashboard/household')}
+            onClick={() => navigate('/dashboard/household/requests')}
             className="mt-6 rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white hover:bg-green-800"
           >
-            Return to Dashboard
+            View My Requests
           </button>
         </div>
       </DashboardLayout>
@@ -263,11 +292,18 @@ function NewCollectionRequest() {
 
               <button
                 type="submit"
-                className="rounded-xl bg-green-700 px-7 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+                disabled={submitting}
+                className="rounded-xl bg-green-700 px-7 py-3 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-wait disabled:opacity-60"
               >
-                Submit Collection Request
+                {submitting ? 'Saving request...' : 'Submit Collection Request'}
               </button>
             </div>
+
+            {errorMessage && (
+              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {errorMessage}
+              </p>
+            )}
 
           </form>
         </div>

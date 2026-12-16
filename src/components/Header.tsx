@@ -1,5 +1,7 @@
 
-import { Menu, Bell, UserRound } from 'lucide-react'
+import { Menu, Bell, UserRound, LogOut } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { signOut } from 'aws-amplify/auth'
 
 type HeaderProps = {
   title: string
@@ -16,6 +18,17 @@ function Header({
   role,
   onMenuClick,
 }: HeaderProps) {
+  const navigate = useNavigate()
+
+  async function switchAccount() {
+    try {
+      await signOut()
+    } catch {
+      // Continue to sign-in if the current session has already expired.
+    }
+    navigate('/auth', { state: { mode: 'login' } })
+  }
+
   return (
     <header className="flex min-h-20 items-center justify-between gap-4 border-b border-gray-100 bg-white px-4 py-4 sm:px-8">
       <div className="flex items-center gap-3">
@@ -41,6 +54,16 @@ function Header({
       </div>
 
       <div className="flex items-center gap-3 sm:gap-5">
+        <button
+          type="button"
+          onClick={switchAccount}
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:border-green-300 hover:text-green-700"
+          title="Sign out and switch to another account"
+        >
+          <LogOut size={17} />
+          <span className="hidden sm:inline">Switch account</span>
+        </button>
+
         <button
           className="relative rounded-full p-2 text-gray-500 hover:bg-gray-100"
           aria-label="Notifications"

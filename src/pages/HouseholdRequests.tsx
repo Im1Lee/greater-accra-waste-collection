@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -12,62 +12,55 @@ import {
 
 import DashboardLayout from '../layout/DashboardLayout'
 import StatusBadge from '../components/StatusBadge'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../../amplify/data/resource'
 
-const requests = [
-  {
-    id: 'WC-001',
-    wasteType: 'Household waste',
-    quantity: '25 kg',
-    date: 'Dec 5, 2026',
-    location: 'Madina, Accra',
-    status: 'completed',
-  },
-  {
-    id: 'WC-002',
-    wasteType: 'Plastic waste',
-    quantity: '10 kg',
-    date: 'Dec 7, 2026',
-    location: 'East Legon, Accra',
-    status: 'pending',
-  },
-  {
-    id: 'WC-003',
-    wasteType: 'Organic waste',
-    quantity: '15 kg',
-    date: 'Dec 8, 2026',
-    location: 'Adenta, Accra',
-    status: 'accepted',
-  },
-  {
-    id: 'WC-004',
-    wasteType: 'Paper and cardboard',
-    quantity: '8 kg',
-    date: 'Dec 2, 2026',
-    location: 'Tema, Accra',
-    status: 'completed',
-  },
-  {
-    id: 'WC-005',
-    wasteType: 'Mixed waste',
-    quantity: '30 kg',
-    date: 'Dec 9, 2026',
-    location: 'Dansoman, Accra',
-    status: 'matched',
-  },
-]
+const client = generateClient<Schema>()
+
+function formatDate(value?: string | null) {
+  if (!value) return 'Date not set'
+  return new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(value))
+}
 
 function HouseholdRequests() {
+  const [requests, setRequests] = useState<Schema['CollectionRequest']['type'][]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [filter, setFilter] = useState('all')
 
+  useEffect(() => {
+    let active = true
+
+    client.models.CollectionRequest.list()
+      .then(({ data, errors }) => {
+        if (!active) return
+        if (errors?.length) {
+          setLoadError(errors.map((item) => item.message).join(' '))
+          return
+        }
+        setRequests(data)
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load your requests.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
+  }, [])
+
   const filteredRequests = requests.filter((request) => {
+    const status = (request.status || 'PENDING').toLowerCase()
+    const location = `${request.suburb}, Accra`
     const matchesSearch =
       request.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.wasteType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.location.toLowerCase().includes(searchTerm.toLowerCase())
+      location.toLowerCase().includes(searchTerm.toLowerCase())
 
     const matchesFilter =
-      filter === 'all' || request.status === filter
+      filter === 'all' || status === filter
 
     return matchesSearch && matchesFilter
   })
@@ -105,17 +98,15 @@ function HouseholdRequests() {
             { label: 'Total Requests', value: requests.length },
             {
               label: 'Pending',
-              value: requests.filter((r) => r.status === 'pending').length,
+              value: requests.filter((r) => (r.status || 'PENDING') === 'PENDING').length,
             },
             {
               label: 'In Progress',
-              value: requests.filter(
-                (r) => r.status === 'accepted' || r.status === 'matched'
-              ).length,
+              value: requests.filter((r) => ['MATCHED', 'ACCEPTED', 'IN_PROGRESS'].includes(r.status || '')).length,
             },
             {
               label: 'Completed',
-              value: requests.filter((r) => r.status === 'completed').length,
+              value: requests.filter((r) => r.status === 'COMPLETED').length,
             },
           ].map((item) => (
             <div
@@ -163,6 +154,7 @@ function HouseholdRequests() {
                 <option value="all">All statuses</option>
                 <option value="pending">Pending</option>
                 <option value="accepted">Accepted</option>
+                <option value="in_progress">In progress</option>
                 <option value="matched">Matched</option>
                 <option value="completed">Completed</option>
                 <option value="cancelled">Cancelled</option>
@@ -171,7 +163,11 @@ function HouseholdRequests() {
           </div>
 
           <div className="divide-y divide-gray-100">
-            {filteredRequests.length > 0 ? (
+            {loading ? (
+              <p className="px-5 py-12 text-center text-sm text-gray-500">Loading your requests...</p>
+            ) : loadError ? (
+              <p role="alert" className="px-5 py-12 text-center text-sm text-red-700">{loadError}</p>
+            ) : filteredRequests.length > 0 ? (
               filteredRequests.map((request) => (
                 <div
                   key={request.id}
@@ -188,25 +184,25 @@ function HouseholdRequests() {
                       </h3>
 
                       <p className="mt-1 text-xs text-gray-500">
-                        Request ID: {request.id} · {request.quantity}
+                        Request ID: {request.id} · {request.quantityKg ?? '—'} kg
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
                         <span className="flex items-center gap-1">
                           <CalendarDays size={14} />
-                          {request.date}
+                          {formatDate(request.preferredDate)}
                         </span>
 
                         <span className="flex items-center gap-1">
                           <MapPin size={14} />
-                          {request.location}
+                          {request.suburb}, Accra
                         </span>
                       </div>
                     </div>
                   </div>
 
                   <div className="sm:text-right">
-                    <StatusBadge status={request.status} />
+                    <StatusBadge status={(request.status || 'PENDING').toLowerCase()} />
                   </div>
                 </div>
               ))
@@ -217,10 +213,10 @@ function HouseholdRequests() {
                   className="mx-auto mb-3 text-gray-300"
                 />
                 <h3 className="font-semibold text-gray-800">
-                  No requests found
+                  {requests.length ? 'No matching requests' : 'No requests yet'}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  Try another search term or status filter.
+                  {requests.length ? 'Try another search term or status filter.' : 'Requests you submit will appear here.'}
                 </p>
               </div>
             )}
