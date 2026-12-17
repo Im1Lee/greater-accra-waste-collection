@@ -1,58 +1,174 @@
 # WasteConnect
 
-WasteConnect is a household waste collection and collector-matching app for communities in Greater Accra, Ghana. Households can submit pickup requests and track their status. Collectors can maintain a profile, set service areas and capacity, and review matched offers. Administrators can review collector verification requests.
+**Making Household Waste Collection Easier to Find in Greater Accra, Ghana.**
 
-**Live app:** [https://main.d28uvwb1b1tuqr.amplifyapp.com/](https://main.d28uvwb1b1tuqr.amplifyapp.com/)
-**Competition category:** Social Good (`#social-good`)
+WasteConnect is a web application designed to connect households with independent waste collectors in Greater Accra, Ghana. It provides a structured platform where households can request waste collection services, collectors can receive relevant offers, and administrators can manage collector verification.
 
-## What it does
+The project aims to improve access to household waste collection services, support independent collectors, and contribute to cleaner communities through technology.
 
-- Household, collector, and administrator sign-in with role-based dashboards.
-- Household collection requests saved to the Amplify data backend.
-- Collector matching based on service area, waste type, availability, capacity, and verification status.
-- Collector offer acceptance and request status updates.
-- Administrator workflow for verifying or rejecting collector profiles.
-- Amplify Auth and Data backed by AWS services.
+**Live Application:** https://main.d28uvwb1b1tuqr.amplifyapp.com/
 
-## Built with
+**Demo Video:** https://youtu.be/uV0oeMVtQuU
 
-- React, TypeScript, Vite, and Tailwind CSS
-- AWS Amplify Gen 2, Cognito, AppSync, DynamoDB, and Lambda
+**Competition:** AWS Amplify Your Ideas Competition 2026
 
-## Run locally
+**Category:** Social Good (`#social-good`)
 
-Requirements: Node.js 22 or later and npm.
+## The Problem
 
-1. Clone this repository and install dependencies:
+Finding a reliable household waste collection service can be challenging in some communities. Households may not know which collectors serve their areas, while independent collectors may struggle to connect with households that need their services.
 
-   ```sh
-   npm install
-   ```
+WasteConnect addresses this gap by providing a digital platform that brings households and collectors together through a request-and-matching workflow.
 
-2. Obtain the Amplify outputs file for the backend you are authorized to use. For the existing sandbox, the backend owner can generate it with `npx ampx generate outputs --stack amplify-greateraccrawastecollection-Rose-sandbox-ca8ce0a829 --profile default --format json --out-dir .`.
+## Key Features
 
-3. Start the local app:
+### Household Dashboard
+- Create an account and manage a household profile.
+- Submit waste collection requests.
+- Specify waste type, estimated quantity, pickup location, and contact details.
+- View and track collection request statuses.
+- Review relevant collection updates.
 
-   ```sh
-   npm run dev
-   ```
+### Collector Dashboard
+- Register and create a collector profile.
+- Specify service areas and accepted waste types.
+- Set collection capacity and availability.
+- Receive and review matched collection offers.
+- Accept suitable collection offers.
 
-4. Create a production build:
+### Administrator Dashboard
+- Review collector profiles.
+- Verify or reject collector verification requests.
+- Help ensure that only eligible collectors participate in the matching process.
 
-   ```sh
-   npm run build
-   ```
+## How the Matching Works
 
-`amplify_outputs.json` is generated configuration and is intentionally excluded from Git. It contains resource identifiers, not AWS credentials. The app requires a compatible deployed Amplify backend to sign in and use data features.
+WasteConnect uses a backend matching process to identify collectors who are suitable for household requests.
 
-## Deploying the front end
+The matching process considers:
+- Collector verification status.
+- Service area.
+- Accepted waste types.
+- Collection capacity.
+- Current availability.
 
-Build the app in an environment with the correct `amplify_outputs.json`, then deploy the contents of `dist/` to the AWS Amplify Hosting app configured for this project. The current Hosting app uses a manual deployment, so a new build must be uploaded from the Amplify Console after frontend changes. The client uses the configured Amplify Auth and Data resources. Do not commit AWS access keys, secret keys, or local AWS credential files.
+AWS Lambda handles the matching and offer-related backend operations, helping keep these decisions within the backend rather than relying solely on frontend logic.
 
-## Security and demo accounts
+## Technology Stack
 
-The administrator dashboard is restricted to users in the Cognito `ADMINS` group. Do not publish personal contact information, real household addresses, or real customer records in screenshots or the demo video. Use test accounts and fictional request details for public demonstrations.
+**Frontend**
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Lucide React
+
+**AWS Backend and Cloud Services**
+- AWS Amplify Gen 2
+- Amazon Cognito – Authentication.
+- AWS AppSync – GraphQL API.
+- Amazon DynamoDB – Data storage.
+- AWS Lambda – Backend functions and application workflows.
+- AWS Amplify Hosting – Frontend hosting.
+
+## Application Architecture
+
+The frontend communicates with the AWS Amplify backend to support authentication, data operations, and application workflows.
+
+Amazon Cognito manages user authentication, while AWS AppSync and Amazon DynamoDB support application data access and storage. AWS Lambda functions handle operations such as collector matching and offer acceptance.
+
+Role-based authorization helps separate household, collector, and administrator activities.
+
+## Running the Project Locally
+
+### Requirements
+- Node.js 22 or later.
+- npm.
+- Git.
+- Access to a compatible deployed AWS Amplify backend.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Im1Lee/greater-accra-waste-collection.git
+```
+
+Navigate into the project directory:
+
+```bash
+cd greater-accra-waste-collection
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure Amplify outputs
+
+Obtain the appropriate `amplify_outputs.json` file for the backend you are authorized to use.
+
+For the existing sandbox, the backend owner can generate it using:
+
+```bash
+npx ampx generate outputs --stack amplify-greateraccrawastecollection-Rose-sandbox-ca8ce0a829 --profile default --format json --out-dir .
+```
+
+The application requires a compatible deployed Amplify backend to use authentication and data features.
+
+### 4. Start the development server
+
+```bash
+npm run dev
+```
+
+### 5. Create a production build
+
+```bash
+npm run build
+```
+
+**Note:** `amplify_outputs.json` is generated configuration and is intentionally excluded from Git. It contains AWS resource identifiers and configuration, not AWS access credentials.
+
+## Deployment
+
+The frontend is hosted through AWS Amplify Hosting.
+
+To deploy frontend changes:
+
+1. Build the application in an environment with the correct `amplify_outputs.json`.
+2. Generate the production build using `npm run build`.
+3. Upload the contents of the `dist/` directory through the AWS Amplify Console.
+
+The current Hosting app uses manual deployment. Therefore, pushing code to GitHub does not automatically publish a new frontend build.
+
+Backend changes require the appropriate AWS Amplify backend deployment process.
+
+Never commit AWS access keys, secret keys, or local AWS credential files to this repository.
+
+## Security and Demo Accounts
+
+The administrator dashboard is restricted to users in the Cognito `ADMINS` group.
+
+For public demonstrations:
+- Use test accounts.
+- Use fictional household addresses and request details.
+- Do not expose personal contact information or real customer records.
+- Keep AWS credentials and other sensitive configuration private.
+
+## Project Status
+
+WasteConnect was developed as an entry for the AWS Amplify Your Ideas Competition 2026 under the Social Good category.
+
+The project demonstrates how cloud-based technology can support local service providers and help households access essential waste collection services.
+
+## Project Links
+
+- **Live Application:** https://main.d28uvwb1b1tuqr.amplifyapp.com/
+- **GitHub Repository:** https://github.com/Im1Lee/greater-accra-waste-collection
+- **YouTube Demonstration:** https://youtu.be/uV0oeMVtQuU
 
 ## License
 
-This project is distributed under the MIT License. See [LICENSE](LICENSE).
+This project is distributed under the MIT License. See [LICENSE](LICENSE) for details.
