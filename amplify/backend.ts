@@ -157,7 +157,27 @@ verifyCollectorTable.grantReadWriteData(
   backend.verifyCollector.resources.lambda
 );
 
+// Verification retries matching for any still-open household requests. This
+// makes requests created before a collector was approved visible afterward.
+requestTable.grantReadData(
+  backend.verifyCollector.resources.lambda
+);
+
+backend.matchCollectors.resources.lambda.grantInvoke(
+  backend.verifyCollector.resources.lambda
+);
+
 backend.verifyCollector.addEnvironment(
   'COLLECTOR_PROFILE_TABLE',
   verifyCollectorTable.tableName
+);
+
+backend.verifyCollector.addEnvironment(
+  'COLLECTION_REQUEST_TABLE',
+  requestTable.tableName
+);
+
+backend.verifyCollector.addEnvironment(
+  'MATCH_COLLECTORS_FUNCTION_NAME',
+  backend.matchCollectors.resources.lambda.functionName
 );
