@@ -80,9 +80,11 @@ There is also room to improve the matching process as the application develops. 
 
 ## Running cost
 
-For December 2026, the AWS Cost Explorer view for the application in the Europe (Ireland) region (`eu-west-1`) showed a total cost of **$0.00** when displayed to two decimal places. The listed AWS AppSync, AWS Lambda, Amazon DynamoDB, Amazon CloudWatch, and AWS Amplify cost entries also showed $0.00 or -$0.00.
+## Running cost
 
-This figure represents the selected billing period and should not be interpreted as a guarantee that the application will remain free to operate. Actual costs may change depending on usage, storage, build activity, and backend requests. Billing information may also take time to reflect newly incurred usage.
+As of 17 December 2026, the AWS Cost Explorer view for the application in the Europe (Ireland) region (`eu-west-1`) showed a month-to-date cost of **$0.00** when displayed to two decimal places. The listed AWS AppSync, AWS Lambda, Amazon DynamoDB, Amazon CloudWatch, and AWS Amplify cost entries also showed $0.00 or -$0.00.
+
+This figure represents the costs recorded for the selected period as of the date of review. It should not be interpreted as a guarantee that the application will remain free to operate. Actual costs may change depending on usage, storage, build activity, and backend requests. Billing information may also take time to reflect newly incurred usage.
 
 ## Conclusion
 
