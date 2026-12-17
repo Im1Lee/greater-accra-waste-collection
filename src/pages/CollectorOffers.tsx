@@ -29,6 +29,7 @@ function CollectorOffers() {
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
   const [acceptingId, setAcceptingId] = useState<string | null>(null)
+  const [completingId, setCompletingId] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
 
   async function loadOffers() {
@@ -71,6 +72,20 @@ function CollectorOffers() {
     }
   }
 
+  async function completeOffer(id: string) {
+    setCompletingId(id)
+    setActionError('')
+    try {
+      const result = await client.mutations.completeCollection({ offerId: id })
+      if (result.errors?.length) throw new Error(result.errors.map((item) => item.message).join(' '))
+      await loadOffers()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not mark this collection completed.')
+    } finally {
+      setCompletingId(null)
+    }
+  }
+
   const filteredOffers = offers.filter(
     (offer) => filter === 'all' || (offer.status || 'PENDING').toLowerCase() === filter
   )
@@ -81,6 +96,10 @@ function CollectorOffers() {
 
   const acceptedCount = offers.filter(
     (offer) => offer.status === 'ACCEPTED'
+  ).length
+
+  const completedCount = offers.filter(
+    (offer) => offer.status === 'COMPLETED'
   ).length
 
   const rejectedCount = offers.filter(
@@ -105,7 +124,7 @@ function CollectorOffers() {
         </Link>
 
         {/* Summary */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">Pending Offers</p>
             <p className="mt-2 text-2xl font-bold text-orange-600">
@@ -117,6 +136,13 @@ function CollectorOffers() {
             <p className="text-sm text-gray-500">Accepted Offers</p>
             <p className="mt-2 text-2xl font-bold text-green-700">
               {acceptedCount}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-white p-5">
+            <p className="text-sm text-gray-500">Completed Offers</p>
+            <p className="mt-2 text-2xl font-bold text-green-700">
+              {completedCount}
             </p>
           </div>
 
@@ -153,6 +179,7 @@ function CollectorOffers() {
               <option value="all">All Offers</option>
               <option value="pending">Pending</option>
               <option value="accepted">Accepted</option>
+              <option value="completed">Completed</option>
               <option value="expired">Expired</option>
             </select>
           </div>
@@ -221,8 +248,25 @@ function CollectorOffers() {
                   )}
 
                   {offer.status === 'ACCEPTED' && (
+                    <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm font-medium text-blue-700">
+                        Collection accepted. Mark it completed after pickup is finished.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => completeOffer(offer.id)}
+                        disabled={completingId === offer.id}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <CheckCircle2 size={17} />
+                        {completingId === offer.id ? 'Updating...' : 'Mark completed'}
+                      </button>
+                    </div>
+                  )}
+
+                  {offer.status === 'COMPLETED' && (
                     <p className="mt-4 text-sm font-medium text-green-700">
-                      You have accepted this collection offer.
+                      This collection has been completed.
                     </p>
                   )}
 

@@ -9,6 +9,7 @@ import { acceptCollectorOffer } from '../functions/accept-collector-offer/resour
 import { matchCollectors } from '../functions/match-collectors/resource';
 import { postConfirmation } from '../auth/post-confirmation/resource';
 import { verifyCollector } from '../functions/verify-collector/resource';
+import { completeCollection } from '../functions/complete-collection/resource';
 
 const schema = a.schema({
 
@@ -118,6 +119,7 @@ const schema = a.schema({
     status: a.enum([
       'PENDING',
       'ACCEPTED',
+      'COMPLETED',
       'DECLINED',
       'EXPIRED',
     ]),
@@ -170,6 +172,17 @@ const schema = a.schema({
       allow.authenticated(),
     ])
     .handler(a.handler.function(acceptCollectorOffer)),
+
+  // Complete an accepted collection as its assigned collector.
+  completeCollection: a.mutation()
+    .arguments({
+      offerId: a.id().required(),
+    })
+    .returns(a.string())
+    .authorization(allow => [
+      allow.authenticated(),
+    ])
+    .handler(a.handler.function(completeCollection)),
 
 }).authorization(allow => [
   allow.resource(postConfirmation),
