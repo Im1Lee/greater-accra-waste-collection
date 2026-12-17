@@ -8,11 +8,18 @@ import { User, Mail, Lock, ArrowRight } from 'lucide-react'
 
 const dataClient = generateClient<Schema>()
 
-async function getAccountDashboard() {
+type AccountRole = 'HOUSEHOLD' | 'COLLECTOR'
+
+async function getAccountDashboard(preferredRole?: AccountRole) {
   const user = await getCurrentUser()
   const session = await fetchAuthSession()
   const groups = session.tokens?.accessToken.payload['cognito:groups']
-  if (Array.isArray(groups) && groups.includes('ADMINS')) return '/dashboard/admin'
+  const isAdmin = Array.isArray(groups) && groups.includes('ADMINS')
+
+  // The shared Sign In entry point sends admins to their dashboard. A
+  // role-specific entry point can open that same user's collector dashboard
+  // when the saved account role matches the selected destination.
+  if (isAdmin && !preferredRole) return '/dashboard/admin'
 
   const { data: profile, errors } = await dataClient.models.UserProfile.get({
     id: user.userId,
@@ -22,6 +29,13 @@ async function getAccountDashboard() {
     throw new Error('Your account is signed in, but its profile could not be loaded. Please try again.')
   }
 
+  if (preferredRole && profile?.role === preferredRole) {
+    return preferredRole === 'HOUSEHOLD'
+      ? '/dashboard/household'
+      : '/dashboard/collector'
+  }
+
+  if (isAdmin) return '/dashboard/admin'
   if (profile?.role === 'HOUSEHOLD') return '/dashboard/household'
   if (profile?.role === 'COLLECTOR') return '/dashboard/collector'
 
@@ -43,6 +57,10 @@ function Auth() {
   const navigate = useNavigate()
   const initialMode = location.state?.mode
   const initialRole = location.state?.role
+  const preferredRole: AccountRole | undefined =
+    initialRole === 'HOUSEHOLD' || initialRole === 'COLLECTOR'
+      ? initialRole
+      : undefined
 
   const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
   const [needsConfirmation, setNeedsConfirmation] = useState(false)
@@ -81,7 +99,7 @@ function Auth() {
         const result = await signIn({ username: email, password })
 
         if (result.isSignedIn) {
-          navigate(await getAccountDashboard(), { replace: true })
+          navigate(await getAccountDashboard(preferredRole), { replace: true })
         } else {
           setMessage('Additional verification is required to complete sign-in.')
         }
