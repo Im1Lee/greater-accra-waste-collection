@@ -114,7 +114,7 @@ function AdminDashboard() {
         <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
           <div className="border-b border-gray-100 p-5">
             <h2 className="font-bold text-gray-900">Collector verification queue</h2>
-            <p className="mt-1 text-sm text-gray-500">Review the submitted service details before enabling matching offers.</p>
+            <p className="mt-1 text-sm text-gray-500">Collectors must be available and have matching service areas, waste types, and capacity. After updating a verified collector’s profile, refresh matching here.</p>
           </div>
 
           {loading ? (
@@ -158,7 +158,7 @@ function AdminDashboard() {
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60"
                       >
                         <CheckCircle2 size={17} />
-                        {updatingId === collector.id ? 'Saving...' : status === 'VERIFIED' ? 'Verified' : 'Approve collector'}
+                        {updatingId === collector.id ? 'Saving...' : status === 'VERIFIED' ? 'Refresh matches' : 'Approve collector'}
                       </button>
                     </div>
                   </article>

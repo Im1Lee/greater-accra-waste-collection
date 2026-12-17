@@ -54,7 +54,7 @@ function Sidebar({ role, isOpen, onClose }: SidebarProps) {
     },
     {
       name: 'Profile',
-      path: '/dashboard/profile',
+      path: '/dashboard/collector/profile',
       icon: UserRound,
     },
   ]
