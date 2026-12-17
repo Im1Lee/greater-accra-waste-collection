@@ -40,22 +40,35 @@ function CollectorOffers() {
 
   useEffect(() => {
     let active = true
-    client.models.CollectorOffer.list()
-      .then(({ data, errors }) => {
-        if (!active) return
-        if (errors?.length) {
-          setLoadError(errors.map((item) => item.message).join(' '))
-          return
+    const refreshOffers = async () => {
+      try {
+        const { data, errors } = await client.models.CollectorOffer.list()
+        if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+        if (active) {
+          setOffers(data)
+          setLoadError('')
         }
-        setOffers(data)
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Could not load collection offers.')
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false)
-      })
-    return () => { active = false }
+      }
+    }
+
+    void refreshOffers()
+    const interval = window.setInterval(() => { void refreshOffers() }, 15_000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshOffers()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
   }, [])
 
   async function acceptOffer(id: string) {
@@ -167,7 +180,7 @@ function CollectorOffers() {
                 Available Collection Offers
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Review the details before accepting an offer.
+                New offers refresh automatically every 15 seconds while this page is open.
               </p>
             </div>
 

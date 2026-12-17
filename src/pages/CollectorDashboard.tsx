@@ -40,25 +40,52 @@ function CollectorDashboard() {
 
   useEffect(() => {
     let active = true
-    Promise.all([
-      getCurrentUser(),
-      client.models.CollectorOffer.list(),
-    ]).then(async ([user, offerResult]) => {
-      if (!active) return
-      if (offerResult.errors?.length) {
-        throw new Error(offerResult.errors.map((item) => item.message).join(' '))
+    const refreshOffers = async () => {
+      try {
+        const { data, errors } = await client.models.CollectorOffer.list()
+        if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+        if (active) {
+          setOffers(data)
+          setLoadError('')
+        }
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not refresh collection offers.')
+      } finally {
+        if (active) setLoading(false)
       }
-      setOffers(offerResult.data)
-      setCollectorId(user.userId)
-      const { data: profile, errors } = await client.models.CollectorProfile.get({ id: user.userId })
-      if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
-      if (active) setIsAvailable(profile?.isAvailable ?? false)
-    }).catch((error: unknown) => {
-      if (active) setLoadError(error instanceof Error ? error.message : 'Could not load collector data.')
-    }).finally(() => {
-      if (active) setLoading(false)
-    })
-    return () => { active = false }
+    }
+
+    const loadCollector = async () => {
+      try {
+        const user = await getCurrentUser()
+        if (!active) return
+        setCollectorId(user.userId)
+        const { data: profile, errors } = await client.models.CollectorProfile.get({ id: user.userId })
+        if (errors?.length) throw new Error(errors.map((item) => item.message).join(' '))
+        if (active) setIsAvailable(profile?.isAvailable ?? false)
+        await refreshOffers()
+      } catch (error) {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load collector data.')
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadCollector()
+    const interval = window.setInterval(() => { void refreshOffers() }, 15_000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshOffers()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
   }, [])
 
   const pendingCount = offers.filter((offer) => offer.status === 'PENDING').length
@@ -243,7 +270,7 @@ function CollectorDashboard() {
                     Manage Collections
                   </h3>
                   <p className="mt-1 text-sm text-gray-500">
-                    Review your current collection offers
+                    Review your current collection offers. New offers appear automatically.
                   </p>
                 </div>
               </div>
